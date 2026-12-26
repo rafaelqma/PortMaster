@@ -1,19 +1,19 @@
 # PortMaster no goodluckOS (A33)
 
-Camada experimental de integração para GA36-MB A33 Gecko com goodluckOS. Não é uma imagem de sistema pronta e ainda não foi testada no console.
+Camada experimental para GA36-MB A33 Gecko com goodluckOS. Estes arquivos não formam uma imagem nem um instalador, e ainda não foram testados no console.
 
-## Bloqueio atual
+## Arquivos publicados
 
-O executável `PortMaster/pugwash` requer Python 3. O goodluckOS analisado não seleciona Python 3 no Buildroot. Sem `python3` e suporte SSL, a interface não inicia. O arquivo `goodluck_defconfig.patch` registra a opção de configuração necessária para uma reconstrução do firmware.
+- `overlay/.local/share/applications/PortMaster.puppy`: entrada proposta para o menu Puppy.
+- `overlay/ports/PortMaster/goodluck-launch.sh`: define caminhos esperados do goodluckOS e tenta iniciar `PortMaster.sh` em `/home/player/ports/PortMaster`.
+- `python3.config.fragment`: opções sugeridas para incluir Python 3 e SSL ao reconstruir o goodluckOS. O fragmento não foi aplicado nem compilado.
+- `armhf-candidates.txt`: 52 pacotes com ELF ARM32 encontrados numa inspeção estática. Isso não confirma ABI compatível, bibliotecas, controles ou desempenho.
+- `../tools/patch_goodluckos.py`: tentativa experimental de adaptar caminhos dentro de um ZIP do manager.
 
-## Compatibilidade de portas
+## O que falta
 
-A inspeção estática do arquivo PortMaster-main.zip encontrou ELF ARM32 em 52 arquivos de portas. Isso não confirma ABI hard-float, bibliotecas, vídeo, controles nem desempenho. Veja `armhf-candidates.txt` como lista para investigação, não como lista de jogos funcionando.
+O workflow `.github/workflows/release.yaml` deste repositório monta releases de ports. Ele não baixa `PortMaster.zip`; por isso o patcher ainda não está conectado ao workflow e não produz um manager adaptado. Será necessário obter a origem exata do pacote do manager e confirmar seu layout antes de ligar essa etapa.
 
-## Arquivos
+Também falta confirmar que o formato `.puppy`, os diretórios `/home/player/ports` e `/home/player/roms/ports`, e os requisitos Python correspondem ao goodluckOS instalado. Depois será preciso testar o menu, o manager e cada port candidato no aparelho.
 
-- `patch_goodluckos.py`: adaptação do pacote PortMaster.zip durante o workflow de release; para com erro se o formato upstream mudar.
-- `overlay/`: entrada para o menu Puppy e lançador.
-- `goodluck_defconfig.patch`: opção Buildroot de Python 3 e SSL.
-
-O mapeamento do controle GA36 está documentado localmente, mas ainda precisa de confirmação do formato usado pelo manager e de teste no aparelho. Não há instalação nem gravação de cartão incluída.
+Nada aqui foi instalado ou gravado no cartão.
