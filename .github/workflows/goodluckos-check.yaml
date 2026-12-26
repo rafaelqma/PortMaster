@@ -28,6 +28,7 @@ jobs:
             tools/ports_json.py
             goodluckOS/overlay/.local/share/applications/PortMaster.puppy
             goodluckOS/overlay/ports/PortMaster/goodluck-launch.sh
+            goodluckOS/overlay/ports/PortMaster/goodluck-gamecontrollerdb.txt
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v5
@@ -106,7 +107,10 @@ jobs:
 
           menu = Path("goodluckOS/overlay/.local/share/applications/PortMaster.puppy").read_text()
           launcher = Path("goodluckOS/overlay/ports/PortMaster/goodluck-launch.sh").read_text()
+          mapping = Path("goodluckOS/overlay/ports/PortMaster/goodluck-gamecontrollerdb.txt").read_text()
           assert "COMMAND=/bin/sh /home/player/ports/PortMaster/goodluck-launch.sh" in menu
+          assert mapping.startswith("1900c621474133362d4d422047616d00,GA36-MB Gamepad,")
+          assert "platform:Linux" in mapping
           assert 'export PORTMASTER_HOME=/home/player/ports/PortMaster' in launcher
           assert 'export HM_TOOLS_DIR=/home/player/ports' in launcher
           assert 'export HM_PORTS_DIR=/home/player/roms/ports' in launcher
