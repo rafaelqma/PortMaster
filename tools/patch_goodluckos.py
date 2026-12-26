@@ -32,6 +32,7 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             if not separator or not first_line.startswith(b"#!"):
                 raise ValueError(f"unexpected launcher format: {name}")
             env = (b"export HOME=/home/player\n"
+                   b"export PATH=/home/player/ports/PortMaster/python-runtime/bin:$PATH\n"
                    b"export HM_TOOLS_DIR=/home/player/ports\n"
                    b"export HM_PORTS_DIR=/home/player/roms/ports\n"
                    b"export HM_SCRIPTS_DIR=/home/player/roms/ports\n")
