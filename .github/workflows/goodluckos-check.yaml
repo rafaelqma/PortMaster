@@ -61,6 +61,40 @@ jobs:
               assert b'toolsfolderloc="/home/player/ports"' in package.read(scripts[0])
               assert b"/home/player/ports/PortMaster" in package.read(controls[0])
               assert package.read(pugwashes[0]).count(release_url) == 2
+              libraries = [name for name in package.namelist() if name.endswith("pylibs.zip")]
+              assert len(libraries) == 1
+              with zipfile.ZipFile(package.open(libraries[0])) as pylibs:
+                  hardware_files = [name for name in pylibs.namelist()
+                                    if name.endswith("harbourmaster/hardware.py")]
+                  assert len(hardware_files) == 1
+                  source = pylibs.read(hardware_files[0]).decode()
+          import sys
+          import types
+
+          logger_module = types.ModuleType("loguru")
+          logger_module.logger = types.SimpleNamespace(debug=lambda *args, **kwargs: None)
+          sys.modules["loguru"] = logger_module
+          source = source.replace("from .config import *", "")
+          source = source.replace("from .info import *", "")
+          source = source.replace("from .util import *", "")
+          hardware = {}
+          exec(compile(source, "hardware.py", "exec"), hardware)
+          hardware["new_device_info"] = lambda: {
+              "name": "goodluckOS", "version": "0.0.1", "device": "unknown"
+          }
+          hardware["safe_cat"] = lambda path: (
+              "allwinner,sun8i-a33"
+              if path == "/sys/firmware/devicetree/base/compatible" else ""
+          )
+          hardware["mem_limits"] = lambda: ["1gb"]
+          device = hardware["device_info"]()
+          assert device["device"] == "goodluckos-a33"
+          assert device["resolution"] == (640, 480)
+          assert "512mb" in device["capabilities"]
+          assert "1gb" not in device["capabilities"]
+          assert "opengl" not in device["capabilities"]
+          assert "power" not in device["capabilities"]
+          print("A33 detection and the 512 MB capability tier verified.")
           print("Patched archive paths and both update channels verified.")
           PY
 
