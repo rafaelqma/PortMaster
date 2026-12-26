@@ -61,6 +61,43 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             data = data.replace(old, release_url, 1)
             changed = True
 
+    elif name.endswith("harbourmaster/hardware.py"):
+        profile_marker = b"    # Default\\n    'default':"
+        goodluck_profile = (
+            b"    # goodluckOS GA36-MB A33; conservative capabilities until hardware testing.\\n"
+            b"    'goodluckos-a33': {'resolution': (640, 480), 'analogsticks': 2, 'cpu': 'a33', 'capabilities': []},\\n\\n"
+        )
+        if data.count(profile_marker) != 1:
+            raise ValueError(f"unexpected hardware profile table: {name}")
+        data = data.replace(profile_marker, goodluck_profile + profile_marker, 1)
+
+        device_marker = b"    info = new_device_info()\\n\\n    if override_device is not None:"
+        goodluck_device = (
+            b"    info = new_device_info()\\n"
+            b"    if override_device is None and info.get('name', '').casefold() == 'goodluckos':\\n"
+            b"        compatible = safe_cat('/sys/firmware/devicetree/base/compatible').casefold()\\n"
+            b"        if 'sun8i-a33' in compatible:\\n"
+            b"            info['device'] = 'goodluckos-a33'\\n\\n"
+            b"    if override_device is not None:"
+        )
+        if data.count(device_marker) != 1:
+            raise ValueError(f"unexpected hardware detection function: {name}")
+        data = data.replace(device_marker, goodluck_device, 1)
+
+        memory_marker = b"    info['capabilities'].extend(mem_limits())"
+        memory_fix = (
+            b"    memory_capabilities = mem_limits()\\n"
+            b"    if info['device'] == 'goodluckos-a33':\\n"
+            b"        # Do not round 512 MB of physical RAM up to the 1 GB tier.\\n"
+            b"        memory_capabilities = [cap for cap in memory_capabilities if cap != '1gb']\\n"
+            b"        memory_capabilities.append('512mb')\\n"
+            b"    info['capabilities'].extend(memory_capabilities)"
+        )
+        if data.count(memory_marker) != 1:
+            raise ValueError(f"unexpected memory capability handling: {name}")
+        data = data.replace(memory_marker, memory_fix, 1)
+        changed = True
+
     return data, changed
 
 
@@ -80,8 +117,10 @@ def main() -> int:
         scripts = [n for n in names if n.endswith("PortMaster.sh")]
         controls = [n for n in names if n.endswith("control.txt")]
         pugwashes = [n for n in names if n.endswith("pugwash")]
-        if len(scripts) != 1 or len(controls) != 1 or len(pugwashes) != 1:
-            raise SystemExit("Upstream manager layout changed: expected one PortMaster.sh, control.txt, and pugwash; refusing to publish an unpatched manager.")
+        hardware_files = [n for n in names if n.endswith("harbourmaster/hardware.py")]
+        if (len(scripts) != 1 or len(controls) != 1 or len(pugwashes) != 1 or
+                len(hardware_files) != 1):
+            raise SystemExit("Upstream manager layout changed: expected one PortMaster.sh, control.txt, pugwash, and harbourmaster/hardware.py; refusing to publish an unpatched manager.")
         out = io.BytesIO()
         touched: list[str] = []
         with zipfile.ZipFile(out, "w") as dst:
@@ -97,11 +136,16 @@ def main() -> int:
         raise SystemExit("No recognized path or launcher pattern was found; refusing to publish an unmodified manager.")
     args.manager.write_bytes(out.getvalue())
     with zipfile.ZipFile(args.manager, "r") as check:
-        patched = {name: check.read(name) for name in scripts + controls + pugwashes}
+        patched = {name: check.read(name) for name in scripts + controls + pugwashes + hardware_files}
+    hardware = patched[hardware_files[0]]
     if (b"/home/player/ports/PortMaster" not in patched[scripts[0]] or
             b"/home/player/ports/PortMaster" not in patched[controls[0]] or
             b'toolsfolderloc="/home/player/ports"' not in patched[scripts[0]] or
-            patched[pugwashes[0]].count(f"https://github.com/{args.release_repo}/releases/latest/download/".encode()) != 2):
+            patched[pugwashes[0]].count(f"https://github.com/{args.release_repo}/releases/latest/download/".encode()) != 2 or
+            b"'goodluckos-a33'" not in hardware or
+            b"'sun8i-a33' in compatible" not in hardware or
+            b"memory_capabilities.append('512mb')" not in hardware or
+            b"memory_capabilities if cap != '1gb'" not in hardware):
         raise SystemExit("Post-patch validation failed; refusing to publish the manager.")
     print("Patched manager files:")
     print("\n".join(f" - {name}" for name in touched))
