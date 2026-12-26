@@ -19,6 +19,9 @@ jobs:
     steps:
       - name: Check out PortMaster fork
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/workflows/goodluckos-python-runtime.yaml
+          sparse-checkout-cone-mode: false
 
       - name: Check out the goodluckOS Buildroot configuration
         uses: actions/checkout@v4
