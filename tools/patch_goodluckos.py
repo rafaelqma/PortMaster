@@ -38,6 +38,45 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             data = first_line + separator + env + remainder
             changed = True
 
+        tty_marker = (
+            b'CUR_TTY=/dev/tty0\\n'
+            b'\\n'
+            b'cd "$controlfolder"\\n'
+            b'\\n'
+            b'export TERM=linux\\n'
+            b'$ESUDO chmod 666 $CUR_TTY'
+        )
+        goodluck_tty = (
+            b'if [ "${ID:-}" = "goodluckos" ]; then\\n'
+            b'  CUR_TTY=/dev/null\\n'
+            b'else\\n'
+            b'  CUR_TTY=/dev/tty0\\n'
+            b'  $ESUDO chmod 666 "$CUR_TTY"\\n'
+            b'fi\\n'
+            b'\\n'
+            b'cd "$controlfolder"\\n'
+            b'\\n'
+            b'export TERM=linux'
+        )
+        if b'CUR_TTY=/dev/null' not in data:
+            if data.count(tty_marker) != 1:
+                raise ValueError(f"unexpected terminal setup: {name}")
+            data = data.replace(tty_marker, goodluck_tty, 1)
+            changed = True
+
+        for old_command, new_command in (
+            (b'$ESUDO systemctl restart oga_events &',
+             b'if command -v systemctl >/dev/null 2>&1; then $ESUDO systemctl restart oga_events & fi'),
+            (b'$ESUDO systemctl restart emustation',
+             b'if command -v systemctl >/dev/null 2>&1; then $ESUDO systemctl restart emustation; fi'),
+            (b'$ESUDO systemctl restart emulationstation',
+             b'if command -v systemctl >/dev/null 2>&1; then $ESUDO systemctl restart emulationstation; fi'),
+        ):
+            if data.count(old_command) != 1:
+                raise ValueError(f"unexpected systemctl call in {name}")
+            data = data.replace(old_command, new_command, 1)
+            changed = True
+
     elif name.endswith("control.txt"):
         marker = b'if [ -d "/PortMaster/" ]; then'
         goodluck = (b'if [ -d "/home/player/ports/PortMaster/" ]; then\n'
@@ -215,6 +254,8 @@ def main() -> int:
     if (b"/home/player/ports/PortMaster" not in patched[scripts[0]] or
             b"/home/player/ports/PortMaster" not in patched[controls[0]] or
             b'toolsfolderloc="/home/player/ports"' not in patched[scripts[0]] or
+            b'CUR_TTY=/dev/null' not in patched[scripts[0]] or
+            b'command -v systemctl' not in patched[scripts[0]] or
             patched[pugwashes[0]].count(f"https://github.com/{args.release_repo}/releases/latest/download/".encode()) != 2 or
             b"'goodluckos-a33'" not in hardware or
             b"'sun8i-a33' in compatible" not in hardware or
