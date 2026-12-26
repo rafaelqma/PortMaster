@@ -39,23 +39,23 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             changed = True
 
         tty_marker = (
-            b'CUR_TTY=/dev/tty0\\n'
-            b'\\n'
-            b'cd "$controlfolder"\\n'
-            b'\\n'
-            b'export TERM=linux\\n'
+            b'CUR_TTY=/dev/tty0\n'
+            b'\n'
+            b'cd "$controlfolder"\n'
+            b'\n'
+            b'export TERM=linux\n'
             b'$ESUDO chmod 666 $CUR_TTY'
         )
         goodluck_tty = (
-            b'if [ "${ID:-}" = "goodluckos" ]; then\\n'
-            b'  CUR_TTY=/dev/null\\n'
-            b'else\\n'
-            b'  CUR_TTY=/dev/tty0\\n'
-            b'  $ESUDO chmod 666 "$CUR_TTY"\\n'
-            b'fi\\n'
-            b'\\n'
-            b'cd "$controlfolder"\\n'
-            b'\\n'
+            b'if [ "${ID:-}" = "goodluckos" ]; then\n'
+            b'  CUR_TTY=/dev/null\n'
+            b'else\n'
+            b'  CUR_TTY=/dev/tty0\n'
+            b'  $ESUDO chmod 666 "$CUR_TTY"\n'
+            b'fi\n'
+            b'\n'
+            b'cd "$controlfolder"\n'
+            b'\n'
             b'export TERM=linux'
         )
         if b'CUR_TTY=/dev/null' not in data:
