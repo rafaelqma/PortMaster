@@ -28,3 +28,8 @@ O manager usa Python 3 e SSL. `python3.config.fragment` é apenas uma sugestão 
 
 Nada foi instalado nem gravado no cartão.
 
+## Bloqueio confirmado no teste do console
+
+A imagem goodluckOS que foi testada não inclui `python3`. O PortMaster depende do Python 3 e do módulo SSL; sem isso, a interface fecha antes de iniciar. O arquivo `python3.config.fragment` é uma sugestão de configuração do Buildroot, não instala Python na imagem já pronta. Para continuar, será necessário incluir essas opções e reconstruir o goodluckOS antes de testar o PortMaster novamente.
+
+O gerenciador também foi ajustado para ignorar chamadas de terminal e `systemctl` que esse firmware não oferece. A mensagem de `taskset` é opcional: o PortMaster consegue continuar sem esse utilitário.
