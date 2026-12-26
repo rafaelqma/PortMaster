@@ -60,11 +60,14 @@ jobs:
               pugwashes = [name for name in package.namelist() if name.endswith("pugwash")]
               assert len(scripts) == len(controls) == len(pugwashes) == 1
               assert b'toolsfolderloc="/home/player/ports"' in package.read(scripts[0])
+              assert b'CUR_TTY=/dev/null' in package.read(scripts[0])
+              assert b'command -v systemctl' in package.read(scripts[0])
               assert b"/home/player/ports/PortMaster" in package.read(controls[0])
               assert package.read(pugwashes[0]).count(release_url) == 2
               from pathlib import Path
               import os
               Path(os.environ["RUNNER_TEMP"], "patched-control.txt").write_bytes(package.read(controls[0]))
+              Path(os.environ["RUNNER_TEMP"], "patched-launcher.sh").write_bytes(package.read(scripts[0]))
               libraries = [name for name in package.namelist() if name.endswith("pylibs.zip")]
               assert len(libraries) == 1
               with zipfile.ZipFile(package.open(libraries[0])) as pylibs:
@@ -102,6 +105,7 @@ jobs:
           print("Patched archive paths and both update channels verified.")
           PY
           bash -n "$RUNNER_TEMP/patched-control.txt"
+          bash -n "$RUNNER_TEMP/patched-launcher.sh"
 
       - name: Verify goodluckOS launcher and menu entry
         run: |
