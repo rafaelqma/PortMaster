@@ -25,6 +25,8 @@ jobs:
             PMGUI_RELEASE.txt
             tools/patch_goodluckos.py
             tools/ports_json.py
+            goodluckOS/overlay/.local/share/applications/PortMaster.puppy
+            goodluckOS/overlay/ports/PortMaster/goodluck-launch.sh
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v5
@@ -59,6 +61,22 @@ jobs:
               assert b"/home/player/ports/PortMaster" in package.read(controls[0])
               assert package.read(pugwashes[0]).count(release_url) == 2
           print("Patched archive paths and both update channels verified.")
+          PY
+
+      - name: Verify goodluckOS launcher and menu entry
+        run: |
+          sh -n goodluckOS/overlay/ports/PortMaster/goodluck-launch.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          menu = Path("goodluckOS/overlay/.local/share/applications/PortMaster.puppy").read_text()
+          launcher = Path("goodluckOS/overlay/ports/PortMaster/goodluck-launch.sh").read_text()
+          assert "COMMAND=/bin/sh /home/player/ports/PortMaster/goodluck-launch.sh" in menu
+          assert 'export PORTMASTER_HOME=/home/player/ports/PortMaster' in launcher
+          assert 'export HM_TOOLS_DIR=/home/player/ports' in launcher
+          assert 'export HM_PORTS_DIR=/home/player/roms/ports' in launcher
+          assert 'exec "$PORTMASTER_HOME/PortMaster.sh" "$@"' in launcher
+          print("goodluckOS menu entry, paths, and manager shell handoff verified.")
           PY
 
       - name: Verify release URL configuration
