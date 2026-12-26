@@ -8,6 +8,7 @@ Camada experimental para GA36-MB A33 Gecko com goodluckOS. Não gera nem grava i
 - `tools/patch_goodluckos.py` adapta o manager para `/home/player/ports`, mantém os ports instalados em `/home/player/roms/ports` e configura as URLs de atualização para o repositório que publica a release.
 - O workflow cria `PortMaster-goodluckOS-overlay.zip`, com o atalho do menu e o launcher.
 - Por padrão, releases e URLs de `ports.json` apontam para o próprio fork. `RELEASE_ORG`, `RELEASE_REPO` e `PORTMASTER_RELEASE_TOKEN` podem indicar um repositório de releases separado.
+- `goodluckos-check.yaml` verifica a adaptação do manager e as URLs usando a versão fixada; essa checagem não publica release nem instala nada.
 
 ## Layout previsto para teste futuro
 
