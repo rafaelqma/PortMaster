@@ -1,0 +1,3 @@
+# Adicione estas opcoes ao rootfs/configs/goodluck_defconfig e reconstrua o goodluckOS.
+BR2_PACKAGE_PYTHON3=y
+BR2_PACKAGE_PYTHON3_SSL=y
