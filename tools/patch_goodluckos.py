@@ -62,22 +62,22 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             changed = True
 
     elif name.endswith("harbourmaster/hardware.py"):
-        profile_marker = b"    # Default\\n    'default':"
+        profile_marker = b"    # Default\n    'default':"
         goodluck_profile = (
-            b"    # goodluckOS GA36-MB A33; conservative capabilities until hardware testing.\\n"
-            b"    'goodluckos-a33': {'resolution': (640, 480), 'analogsticks': 2, 'cpu': 'a33', 'capabilities': []},\\n\\n"
+            b"    # goodluckOS GA36-MB A33; conservative capabilities until hardware testing.\n"
+            b"    'goodluckos-a33': {'resolution': (640, 480), 'analogsticks': 2, 'cpu': 'a33', 'capabilities': []},\n\n"
         )
         if data.count(profile_marker) != 1:
             raise ValueError(f"unexpected hardware profile table: {name}")
         data = data.replace(profile_marker, goodluck_profile + profile_marker, 1)
 
-        device_marker = b"    info = new_device_info()\\n\\n    if override_device is not None:"
+        device_marker = b"    info = new_device_info()\n\n    if override_device is not None:"
         goodluck_device = (
-            b"    info = new_device_info()\\n"
-            b"    if override_device is None and info.get('name', '').casefold() == 'goodluckos':\\n"
-            b"        compatible = safe_cat('/sys/firmware/devicetree/base/compatible').casefold()\\n"
-            b"        if 'sun8i-a33' in compatible:\\n"
-            b"            info['device'] = 'goodluckos-a33'\\n\\n"
+            b"    info = new_device_info()\n"
+            b"    if override_device is None and info.get('name', '').casefold() == 'goodluckos':\n"
+            b"        compatible = safe_cat('/sys/firmware/devicetree/base/compatible').casefold()\n"
+            b"        if 'sun8i-a33' in compatible:\n"
+            b"            info['device'] = 'goodluckos-a33'\n\n"
             b"    if override_device is not None:"
         )
         if data.count(device_marker) != 1:
@@ -86,11 +86,11 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
 
         memory_marker = b"    info['capabilities'].extend(mem_limits())"
         memory_fix = (
-            b"    memory_capabilities = mem_limits()\\n"
-            b"    if info['device'] == 'goodluckos-a33':\\n"
-            b"        # Do not round 512 MB of physical RAM up to the 1 GB tier.\\n"
-            b"        memory_capabilities = [cap for cap in memory_capabilities if cap != '1gb']\\n"
-            b"        memory_capabilities.append('512mb')\\n"
+            b"    memory_capabilities = mem_limits()\n"
+            b"    if info['device'] == 'goodluckos-a33':\n"
+            b"        # Do not round 512 MB of physical RAM up to the 1 GB tier.\n"
+            b"        memory_capabilities = [cap for cap in memory_capabilities if cap != '1gb']\n"
+            b"        memory_capabilities.append('512mb')\n"
             b"    info['capabilities'].extend(memory_capabilities)"
         )
         if data.count(memory_marker) != 1:
