@@ -139,3 +139,31 @@ jobs:
           print("Generated catalog URLs target the configured release repository.")
           PY
 
+      - name: Prepare a test bundle without publishing a release
+        run: |
+          python3 - "$RUNNER_TEMP" <<'PY'
+          from pathlib import Path
+          import shutil
+          import sys
+          import zipfile
+
+          temp = Path(sys.argv[1]) / "goodluckos-test-bundle"
+          temp.mkdir()
+          shutil.copy2(Path(sys.argv[1]) / "PortMaster.zip", temp / "PortMaster.zip")
+          overlay = Path("goodluckOS/overlay")
+          with zipfile.ZipFile(temp / "PortMaster-goodluckOS-overlay.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
+              for path in overlay.rglob("*"):
+                  if path.is_file():
+                      bundle.write(path, path.relative_to(overlay))
+          for path in sorted(temp.iterdir()):
+              print(f"{path.name}: {path.stat().st_size} bytes")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        name: Upload console test bundle
+        with:
+          name: goodluckos-a33-test-bundle
+          path: ${{ runner.temp }}/goodluckos-test-bundle/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
