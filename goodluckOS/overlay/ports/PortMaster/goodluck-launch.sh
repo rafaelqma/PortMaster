@@ -13,4 +13,5 @@ if [ ! -f "$PORTMASTER_HOME/PortMaster.sh" ]; then
     exit 1
 fi
 
-exec /bin/sh "$PORTMASTER_HOME/PortMaster.sh" "$@"
+# Let the manager's own shebang select goodluckOS's /bin/bash (BusyBox ash).
+exec "$PORTMASTER_HOME/PortMaster.sh" "$@"
