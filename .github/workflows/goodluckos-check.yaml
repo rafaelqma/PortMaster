@@ -9,6 +9,7 @@ on:
       - "tools/patch_goodluckos.py"
       - "tools/ports_json.py"
       - ".github/workflows/release.yaml"
+      - ".github/workflows/goodluckos-check.yaml"
       - "goodluckOS/**"
   workflow_dispatch:
 
