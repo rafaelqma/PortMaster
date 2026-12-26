@@ -1,0 +1,6 @@
+[ENTRY]
+CATEGORY=Applications
+NAME=PortMaster
+DESCRIPTION=Browse and install game ports
+COMMAND=/bin/sh /home/player/ports/PortMaster/goodluck-launch.sh
+TERMINAL=0
