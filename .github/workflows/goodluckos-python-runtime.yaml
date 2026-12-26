@@ -1,0 +1,96 @@
+name: goodluckOS A33 Python runtime
+
+on:
+  push:
+    branches:
+      - goodluckos/arm32-release-integration
+    paths:
+      - ".github/workflows/goodluckos-python-runtime.yaml"
+      - "tools/patch_goodluckos.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-python-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Check out PortMaster fork
+        uses: actions/checkout@v4
+
+      - name: Check out the goodluckOS Buildroot configuration
+        uses: actions/checkout@v4
+        with:
+          repository: CodeZombie/goodluckOS
+          ref: c05132d3c43670576475a74f5a4245b8402623e4
+          path: goodluckos-source
+
+      - name: Install Buildroot build tools and ARM emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev file wget cpio unzip rsync bc qemu-user
+
+      - name: Download the Buildroot version used by goodluckOS
+        run: |
+          git clone --depth 1 --branch 2026.08-rc2 https://gitlab.com/buildroot.org/buildroot.git goodluckos-source/rootfs/buildroot
+
+      - name: Configure Python 3 for the A33
+        shell: bash
+        run: |
+          set -euo pipefail
+          rootfs="$GITHUB_WORKSPACE/goodluckos-source/rootfs"
+          cp "$rootfs/configs/goodluck_defconfig" "$RUNNER_TEMP/goodluck_defconfig"
+          printf '\nBR2_PACKAGE_PYTHON3=y\nBR2_PACKAGE_PYTHON3_SSL=y\n' >> "$RUNNER_TEMP/goodluck_defconfig"
+          make -C "$rootfs/buildroot" \
+            O="$rootfs/out" \
+            BR2_EXTERNAL="$rootfs" \
+            BR2_DL_DIR="$RUNNER_TEMP/buildroot-downloads" \
+            BR2_DEFCONFIG="$RUNNER_TEMP/goodluck_defconfig" \
+            goodluck_defconfig
+
+      - name: Build Python 3 and its runtime libraries
+        run: |
+          make -C goodluckos-source/rootfs/buildroot \
+            O="$GITHUB_WORKSPACE/goodluckos-source/rootfs/out" \
+            BR2_EXTERNAL="$GITHUB_WORKSPACE/goodluckos-source/rootfs" \
+            BR2_DL_DIR="$RUNNER_TEMP/buildroot-downloads" \
+            -j2 python3
+
+      - name: Package and test the ARM32 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          rootfs="$GITHUB_WORKSPACE/goodluckos-source/rootfs/out/target"
+          runtime="$RUNNER_TEMP/python-runtime"
+          mkdir -p "$runtime/usr"
+          cp -a "$rootfs/lib" "$runtime/"
+          cp -a "$rootfs/usr/lib" "$runtime/usr/"
+          mkdir -p "$runtime/usr/bin" "$runtime/bin"
+          cp -a "$rootfs/usr/bin/python3"* "$runtime/usr/bin/"
+          cat > "$runtime/bin/python3" <<'WRAPPER'
+          #!/bin/sh
+          ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+          export PYTHONHOME="$ROOT/usr"
+          exec "$ROOT/lib/ld-linux-armhf.so.3" --library-path "$ROOT/lib:$ROOT/usr/lib" "$ROOT/usr/bin/python3" "$@"
+          WRAPPER
+          chmod 755 "$runtime/bin/python3"
+          cat > "$runtime/README.txt" <<'README'
+          ARM32 Python runtime for goodluckOS on GA36-MB A33.
+          This directory is intended to be placed at:
+          /home/player/ports/PortMaster/python-runtime
+          The wrapper uses the ARM hard-float loader and libraries built with the
+          goodluckOS Buildroot configuration. It is a test runtime, not a complete OS.
+          README
+          qemu-arm -L "$runtime" "$runtime/usr/bin/python3" -c \
+            'import ssl, zlib, ctypes; print("python=", __import__("sys").version.split()[0]); print("ssl=", ssl.OPENSSL_VERSION); print("arm32 Python runtime OK")'
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/goodluckos-a33-python-runtime.tar.gz" python-runtime
+
+      - name: Upload the tested runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goodluckos-a33-python-runtime
+          path: \${{ runner.temp }}/goodluckos-a33-python-runtime.tar.gz
+          if-no-files-found: error
+          retention-days: 14
