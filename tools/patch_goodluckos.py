@@ -49,6 +49,48 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
             data = data.replace(marker, goodluck, 1)
             changed = True
 
+        device_marker = (
+            b'else\n'
+            b'      DEVICE="${1}"\n'
+            b'      param_device="${2}"\n'
+            b'fi\n'
+            b'  export SDL_GAMECONTROLLERCONFIG_FILE="/tmp/gamecontrollerdb.txt"'
+        )
+        goodluck_device = (
+            b'elif [ "${ID:-}" = "goodluckos" ]; then\n'
+            b'      DEVICE="1900c621474133362d4d422047616d00"\n'
+            b'      ANALOGSTICKS=2\n'
+            b'      param_device=""\n'
+            b'else\n'
+            b'      DEVICE="${1}"\n'
+            b'      param_device="${2}"\n'
+            b'fi\n'
+            b'  export SDL_GAMECONTROLLERCONFIG_FILE="/tmp/gamecontrollerdb.txt"'
+        )
+        if b'DEVICE="1900c621474133362d4d422047616d00"' not in data:
+            if data.count(device_marker) != 1:
+                raise ValueError(f"unexpected controller detection block: {name}")
+            data = data.replace(device_marker, goodluck_device, 1)
+            changed = True
+
+        db_marker = (
+            b'SDLDBUSERFILE="${HOME}/.config/SDL-GameControllerDB/gamecontrollerdb.txt"\n'
+            b'[ ! -f "${SDLDBUSERFILE}" ] && SDLDBUSERFILE="${controlfolder}/gamecontrollerdb.txt"'
+        )
+        goodluck_db = (
+            b'if [ "${ID:-}" = "goodluckos" ] && [ -f "${controlfolder}/goodluck-gamecontrollerdb.txt" ]; then\n'
+            b'  SDLDBUSERFILE="${controlfolder}/goodluck-gamecontrollerdb.txt"\n'
+            b'else\n'
+            b'  SDLDBUSERFILE="${HOME}/.config/SDL-GameControllerDB/gamecontrollerdb.txt"\n'
+            b'  [ ! -f "${SDLDBUSERFILE}" ] && SDLDBUSERFILE="${controlfolder}/gamecontrollerdb.txt"\n'
+            b'fi'
+        )
+        if b'goodluck-gamecontrollerdb.txt' not in data:
+            if data.count(db_marker) != 1:
+                raise ValueError(f"unexpected controller database selection: {name}")
+            data = data.replace(db_marker, goodluck_db, 1)
+            changed = True
+
     elif name.endswith("pugwash"):
         release_url = f"https://github.com/{release_repo}/releases/latest/download/".encode()
         upstream_urls = (
@@ -177,7 +219,9 @@ def main() -> int:
             b"'goodluckos-a33'" not in hardware or
             b"'sun8i-a33' in compatible" not in hardware or
             b"memory_capabilities.append('512mb')" not in hardware or
-            b"memory_capabilities if cap != '1gb'" not in hardware):
+            b"memory_capabilities if cap != '1gb'" not in hardware or
+            b'DEVICE="1900c621474133362d4d422047616d00"' not in patched[controls[0]] or
+            b'goodluck-gamecontrollerdb.txt' not in patched[controls[0]]):
         raise SystemExit("Post-patch validation failed; refusing to publish the manager.")
     print("Patched manager files:")
     print("\n".join(f" - {name}" for name in touched))
