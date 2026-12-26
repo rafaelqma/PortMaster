@@ -14,6 +14,9 @@ on:
 concurrency: 
   group: release # only 1 release at a time
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-20.04
@@ -50,13 +53,13 @@ jobs:
 
             RELEASE_REPO="${{ secrets.RELEASE_REPO }}"
             if [[ -z "$RELEASE_REPO" ]]; then
-              RELEASE_REPO="PortMaster-Releases"
+              RELEASE_REPO="${GITHUB_REPOSITORY##*/}"
             fi
             echo "RELEASE_REPO=$RELEASE_REPO" >> $GITHUB_OUTPUT
 
             RELEASE_ORG="${{ secrets.RELEASE_ORG }}"
             if [[ -z "$RELEASE_ORG" ]]; then
-              RELEASE_ORG="PortsMaster"
+              RELEASE_ORG="$GITHUB_REPOSITORY_OWNER"
             fi
             echo "RELEASE_ORG=$RELEASE_ORG" >> $GITHUB_OUTPUT
 
@@ -107,6 +110,12 @@ jobs:
           tag: "${{ steps.releaseid.outputs.PMGUI_RELEASE_ID }}"
           fileName: "*"
 
+      - name: Patch PortMaster for goodluckOS
+        run: |
+          python3 tools/patch_goodluckos.py PortMaster.zip --release-repo "${{ steps.env.outputs.RELEASE_ORG }}/${{ steps.env.outputs.RELEASE_REPO }}"
+          cd goodluckOS/overlay
+          zip -qr ../../PortMaster-goodluckOS-overlay.zip .
+
       - name: Create images zip from images Folder
         id: images-zip
         run: |
@@ -116,9 +125,13 @@ jobs:
 
       - name: Generate Port Files.
         id: ports-info
+        env:
+          PORTMASTER_RELEASE_ORG: ${{ steps.env.outputs.RELEASE_ORG }}
+          PORTMASTER_RELEASE_REPO: ${{ steps.env.outputs.RELEASE_REPO }}
         run: |
           rm -fv Install*PortMaster.sh
           rm -fv *.md5
+          md5sum PortMaster.zip | cut -f1 -d' ' > PortMaster.zip.md5
           python3 tools/ports_json.py "${{steps.date.outputs.date}}"
 
       - name: "Prepare Release"
@@ -131,7 +144,7 @@ jobs:
           replacesArtifacts: false
           omitNameDuringUpdate: true
           artifacts: "ports.md, ports.json, ports_status.json, *.zip, version, *.squashfs, *.md5"
-          token: ${{ secrets.PORTMASTER_RELEASE_TOKEN }}
+          token: ${{ secrets.PORTMASTER_RELEASE_TOKEN || github.token }}
           repo: ${{ steps.env.outputs.RELEASE_REPO }}
           owner: ${{ steps.env.outputs.RELEASE_ORG }}
 
@@ -144,7 +157,7 @@ jobs:
           allowUpdates: true
           draft: false
           prerelease: false
-          token: ${{ secrets.PORTMASTER_RELEASE_TOKEN }}
+          token: ${{ secrets.PORTMASTER_RELEASE_TOKEN || github.token }}
           repo: ${{ steps.env.outputs.RELEASE_REPO }}
           owner: ${{ steps.env.outputs.RELEASE_ORG }}
 
@@ -152,3 +165,4 @@ jobs:
         id: info
         run: |
           echo "Published release: ${{steps.date.outputs.date}} to: https://github.com/${{ steps.env.outputs.RELEASE_ORG}}/${{ steps.env.outputs.RELEASE_REPO}}"
+

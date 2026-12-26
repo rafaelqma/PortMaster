@@ -3,6 +3,7 @@ import datetime
 import difflib
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -16,10 +17,12 @@ from pathlib import Path
 
 ################################################################################
 ## Stuff
-BASE_RELEASE_URL = "https://github.com/PortsMaster/PortMaster-Releases/releases/latest/download/"
+RELEASE_ORG = os.environ.get("PORTMASTER_RELEASE_ORG", "PortsMaster")
+RELEASE_REPO = os.environ.get("PORTMASTER_RELEASE_REPO", "PortMaster-Releases")
+BASE_RELEASE_URL = f"https://github.com/{RELEASE_ORG}/{RELEASE_REPO}/releases/latest/download/"
 
 if len(sys.argv) > 1 and sys.argv[1] != '--do-check':
-    CURRENT_RELEASE_URL = f"https://github.com/PortsMaster/PortMaster-Releases/releases/download/{sys.argv[1]}/"
+    CURRENT_RELEASE_URL = f"https://github.com/{RELEASE_ORG}/{RELEASE_REPO}/releases/download/{sys.argv[1]}/"
 else:
     CURRENT_RELEASE_URL = BASE_RELEASE_URL
 
@@ -823,3 +826,4 @@ def main(args):
 
 if __name__ == '__main__':
     exit(main(sys.argv))
+

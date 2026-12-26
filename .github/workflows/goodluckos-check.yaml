@@ -1,0 +1,74 @@
+name: goodluckOS integration check
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "PMGUI_RELEASE.txt"
+      - "tools/patch_goodluckos.py"
+      - "tools/ports_json.py"
+      - ".github/workflows/release.yaml"
+      - "goodluckOS/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch-manager:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Read pinned manager release
+        id: manager
+        run: echo "tag=$(cat PMGUI_RELEASE.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Download upstream PortMaster manager
+        run: >-
+          curl --fail --location --silent --show-error
+          "https://github.com/PortsMaster/PortMaster-GUI/releases/download/${{ steps.manager.outputs.tag }}/PortMaster.zip"
+          --output "$RUNNER_TEMP/PortMaster.zip"
+
+      - name: Patch and verify manager paths and update channel
+        run: |
+          python3 tools/patch_goodluckos.py "$RUNNER_TEMP/PortMaster.zip" --release-repo "$GITHUB_REPOSITORY"
+          python3 - "$RUNNER_TEMP/PortMaster.zip" "$GITHUB_REPOSITORY" <<'PY'
+          import sys
+          import zipfile
+
+          archive, repository = sys.argv[1:]
+          release_url = f"https://github.com/{repository}/releases/latest/download/".encode()
+          with zipfile.ZipFile(archive) as package:
+              scripts = [name for name in package.namelist() if name.endswith("PortMaster.sh")]
+              controls = [name for name in package.namelist() if name.endswith("control.txt")]
+              pugwashes = [name for name in package.namelist() if name.endswith("pugwash")]
+              assert len(scripts) == len(controls) == len(pugwashes) == 1
+              assert b'toolsfolderloc="/home/player/ports"' in package.read(scripts[0])
+              assert b"/home/player/ports/PortMaster" in package.read(controls[0])
+              assert package.read(pugwashes[0]).count(release_url) == 2
+          print("Patched archive paths and both update channels verified.")
+          PY
+
+      - name: Verify release URL configuration
+        run: |
+          PORTMASTER_RELEASE_ORG="${GITHUB_REPOSITORY_OWNER}" \
+          PORTMASTER_RELEASE_REPO="${GITHUB_REPOSITORY#*/}" \
+          python3 - <<'PY'
+          import os
+          import runpy
+          import sys
+
+          sys.argv = ["tools/ports_json.py", "check-tag"]
+          module = runpy.run_path("tools/ports_json.py", run_name="ports_json_check")
+          expected = f"https://github.com/{os.environ['PORTMASTER_RELEASE_ORG']}/{os.environ['PORTMASTER_RELEASE_REPO']}/releases/"
+          assert module["BASE_RELEASE_URL"].startswith(expected + "latest/download/")
+          assert module["CURRENT_RELEASE_URL"].startswith(expected + "download/check-tag/")
+          print("Generated catalog URLs target the configured release repository.")
+          PY
+
