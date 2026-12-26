@@ -46,7 +46,7 @@ jobs:
           rootfs="$GITHUB_WORKSPACE/goodluckos-source/rootfs"
           printf 'name: GOODLUCKOS\ndesc: An enthusiast OS for the GA36-MB\n' > "$rootfs/external.desc"
           printf 'include $(sort $(wildcard $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/*/*.mk))\n' > "$rootfs/external.mk"
-          printf 'source "$(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/Config.in"\n' > "$rootfs/Config.in"
+          printf 'source "%s/package/Config.in"\n' "$rootfs" > "$rootfs/Config.in"
           cp "$rootfs/configs/goodluck_defconfig" "$RUNNER_TEMP/goodluck_defconfig"
           printf '\nBR2_PACKAGE_PYTHON3=y\nBR2_PACKAGE_PYTHON3_SSL=y\n' >> "$RUNNER_TEMP/goodluck_defconfig"
           make -C "$rootfs/buildroot" \
