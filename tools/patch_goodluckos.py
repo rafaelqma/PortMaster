@@ -101,6 +101,29 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
     return data, changed
 
 
+def patch_python_library(data: bytes, release_repo: str) -> tuple[bytes, list[str]]:
+    with zipfile.ZipFile(io.BytesIO(data), "r") as src:
+        entries = src.infolist()
+        hardware = [entry.filename for entry in entries
+                    if entry.filename.endswith("harbourmaster/hardware.py")]
+        if len(hardware) != 1:
+            raise ValueError("upstream pylibs.zip must contain one harbourmaster/hardware.py")
+        out = io.BytesIO()
+        touched: list[str] = []
+        with zipfile.ZipFile(out, "w") as dst:
+            dst.comment = src.comment
+            for entry in entries:
+                content = src.read(entry.filename) if not entry.is_dir() else b""
+                if entry.filename == hardware[0]:
+                    content, changed = patch_text(entry.filename, content, release_repo)
+                    if changed:
+                        touched.append(entry.filename)
+                dst.writestr(entry, content)
+    if not touched:
+        raise ValueError("A33 hardware patch was not applied to pylibs.zip")
+    return out.getvalue(), touched
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("manager", type=Path, help="downloaded upstream PortMaster.zip")
@@ -117,27 +140,36 @@ def main() -> int:
         scripts = [n for n in names if n.endswith("PortMaster.sh")]
         controls = [n for n in names if n.endswith("control.txt")]
         pugwashes = [n for n in names if n.endswith("pugwash")]
-        hardware_files = [n for n in names if n.endswith("harbourmaster/hardware.py")]
+        libraries = [n for n in names if n.endswith("pylibs.zip")]
         if (len(scripts) != 1 or len(controls) != 1 or len(pugwashes) != 1 or
-                len(hardware_files) != 1):
-            raise SystemExit("Upstream manager layout changed: expected one PortMaster.sh, control.txt, pugwash, and harbourmaster/hardware.py; refusing to publish an unpatched manager.")
+                len(libraries) != 1):
+            raise SystemExit("Upstream manager layout changed: expected one PortMaster.sh, control.txt, pugwash, and pylibs.zip; refusing to publish an unpatched manager.")
         out = io.BytesIO()
         touched: list[str] = []
         with zipfile.ZipFile(out, "w") as dst:
             dst.comment = src.comment
             for entry in entries:
                 data = src.read(entry.filename) if not entry.is_dir() else b""
-                updated, changed = patch_text(entry.filename, data, args.release_repo)
-                if changed:
-                    touched.append(entry.filename)
+                if entry.filename == libraries[0]:
+                    updated, library_touched = patch_python_library(data, args.release_repo)
+                    touched.extend(f"{entry.filename}:{name}" for name in library_touched)
+                else:
+                    updated, changed = patch_text(entry.filename, data, args.release_repo)
+                    if changed:
+                        touched.append(entry.filename)
                 dst.writestr(entry, updated)
 
     if not touched:
         raise SystemExit("No recognized path or launcher pattern was found; refusing to publish an unmodified manager.")
     args.manager.write_bytes(out.getvalue())
     with zipfile.ZipFile(args.manager, "r") as check:
-        patched = {name: check.read(name) for name in scripts + controls + pugwashes + hardware_files}
-    hardware = patched[hardware_files[0]]
+        patched = {name: check.read(name) for name in scripts + controls + pugwashes}
+        with zipfile.ZipFile(io.BytesIO(check.read(libraries[0])), "r") as lib:
+            hardware_files = [name for name in lib.namelist()
+                              if name.endswith("harbourmaster/hardware.py")]
+            if len(hardware_files) != 1:
+                raise SystemExit("Post-patch validation failed: expected one hardware module inside pylibs.zip.")
+            hardware = lib.read(hardware_files[0])
     if (b"/home/player/ports/PortMaster" not in patched[scripts[0]] or
             b"/home/player/ports/PortMaster" not in patched[controls[0]] or
             b'toolsfolderloc="/home/player/ports"' not in patched[scripts[0]] or
