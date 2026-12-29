@@ -1,0 +1,45 @@
+name: GA36 A33 beta
+on:
+  push:
+    tags: ['a33-v0.1.0-beta.1']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /PMGUI_RELEASE.txt
+            /goodluckOS/
+            /tools/
+      - run: |
+          python3 tools/build_goodluckos.py --cache "$RUNNER_TEMP/cache" --output PortMaster-A33-HOME.zip --release-repo "$GITHUB_REPOSITORY"
+          sha256sum PortMaster-A33-HOME.zip > PortMaster-A33-HOME.zip.sha256
+          cp goodluckOS/BETA.md .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a33-beta
+          path: |
+            PortMaster-A33-HOME.zip
+            PortMaster-A33-HOME.zip.sha256
+            BETA.md
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: a33-beta
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c PortMaster-A33-HOME.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false --title "PortMaster ARM32 · goodluckOS A33 · Beta 1" --notes-file BETA.md PortMaster-A33-HOME.zip PortMaster-A33-HOME.zip.sha256

@@ -8,5 +8,6 @@ ports.json
 
 # This is now fetched from the PortMaster-GUI repo
 PortMaster/
+!goodluckOS/overlay/ports/PortMaster/
 PortMaster.zip
 version

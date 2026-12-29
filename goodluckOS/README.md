@@ -1,5 +1,19 @@
 # PortMaster no goodluckOS — GA36-MB A33 Gecko
 
+## Beta 1
+
+Na lista de jogos, aperte **X → Atributos → ARM32** para filtrar. A etiqueta verde indica suporte declarado pelo catálogo ou teste bem-sucedido no GA36-MB A33 (Clockwind, Dino Love2D e 2048). O jogo pode precisar de dados, controles ou bibliotecas adicionais. A quantidade varia conforme o catálogo. **A** abre a ficha e carrega a imagem salva no cartão. **B** volta e libera a textura. A sincronização do catálogo ainda pode baixar pacotes de imagens.
+
+## Atalhos automáticos na versão portátil
+
+Instale o jogo pelo PortMaster, saia do gerenciador e abra **Jogos**. A versão portátil cria atalhos para formatos reconhecidos e usa a capa ou uma captura do próprio jogo. Remover um jogo pelo gerenciador remove o atalho gerado. Atalhos manuais como o do [Clockwind](clockwind/README.md) têm prioridade.
+
+- **Dino Love2D** foi testado com o LÖVE 11.5 ARM32 compartilhado. O adaptador reconhece scripts LÖVE 11.5 com um arquivo `.love` ou pasta com `main.lua` na raiz ou em `gamedata`. Na ausência do motor do Clockwind, a primeira execução precisa de internet para obter as dependências do Debian. A adaptação requer espaço adicional para uma cópia local do jogo.
+- **2048** foi testado com o RetroArch do sistema. O adaptador identifica um núcleo libretro ARM32 independente, sem ROM externa. O 2048 Plus tem outro formato e não foi validado.
+- **Start + Select** sai nos dois jogos testados. O mapeamento de teclado é parcial e controles nativos têm prioridade. Bibliotecas externas, dados compactados em outros formatos e etapas adicionais do script original podem exigir adaptações específicas.
+
+Os dados auxiliares e registros ficam em `~/.local/share/pm-games/<id>/`. A desinstalação preserva essa pasta, inclusive a cópia adaptada do LÖVE. Para refazer os atalhos após uma instalação manual, execute `/home/player/ports/PortMaster/python-runtime/bin/python3 -B /home/player/ports/PortMaster/goodluck_games.py sync`. O menu é atualizado ao voltar ao launcher.
+
 O pacote experimental `PortMaster-A33-HOME.zip` inclui o gerenciador e o Python 3.11 para ARMv7 hard-float. Ele usa as bibliotecas SDL2, SDL2_image, SDL2_ttf e SDL2_mixer do firmware. O alvo é o [goodluckOS usado no teste original](https://github.com/CodeZombie/goodluckOS/tree/c05132d3c43670576475a74f5a4245b8402623e4), com o menu Puppy que lê `.local/share/applications/*.puppy`.
 
 ## Testar no console

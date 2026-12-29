@@ -1,0 +1,6 @@
+[ENTRY]
+CATEGORY=Games
+NAME=Clockwind
+ICON=/home/player/roms/ports/clockwind/cover.png
+DESCRIPTION=Clockwind - A: pular, B: acao, L/R: tempo, Start + Select: sair
+COMMAND=/bin/sh /home/player/ports/clockwind-a33/launch.sh

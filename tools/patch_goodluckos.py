@@ -183,6 +183,36 @@ def patch_text(name: str, data: bytes, release_repo: str) -> tuple[bytes, bool]:
     return data, changed
 
 
+def fix_install(data):
+    start = data.index(b"        # logger.debug(port_info)", data.index(b"    def _install_port("))
+    end = data.index(b"    def check_runtime(", start)
+    data = data[:start] + b"""        from goodluck_games import refresh
+        refresh()
+        raw = port_info['attr'].get('runtime')
+        values = raw if isinstance(raw, list) else [raw]
+        runtimes = dict.fromkeys(r for r in values if isinstance(r, str) and r not in ("", "None"))
+        failed = []
+        for runtime in runtimes:
+            self.callback.progress(None, None, None)
+            if self.check_runtime(runtime, in_install=True) != 0:
+                failed.append(runtime)
+        if failed:
+            self.callback.message_box(_("Port {download_name!r} installed sucessfully, but {runtime_name!r} failed to install!!\\n\\nEither reinstall to try again, or check the wiki for help.").format(
+                download_name=port_nice_name, runtime_name=", ".join(failed)))
+        else:
+            self.callback.message_box(_("Port {download_name!r} installed successfully.").format(download_name=port_nice_name))
+
+        return 0
+
+""" + data[end:]
+    marker = b'        self.callback.message_box(_("Successfully uninstalled {port_name}")'
+    if data.count(marker) != 1:
+        raise ValueError("Unexpected uninstall hook")
+    data = data.replace(marker, b"        from goodluck_games import refresh\n        refresh()\n" + marker)
+    compile(data, "harbour.py", "exec")
+    return data
+
+
 def patch_python_library(data: bytes, release_repo: str) -> tuple[bytes, list[str]]:
     with zipfile.ZipFile(io.BytesIO(data), "r") as src:
         entries = src.infolist()
@@ -196,6 +226,9 @@ def patch_python_library(data: bytes, release_repo: str) -> tuple[bytes, list[st
             dst.comment = src.comment
             for entry in entries:
                 content = src.read(entry.filename) if not entry.is_dir() else b""
+                if entry.filename.endswith("harbourmaster/harbour.py"):
+                    content = fix_install(content)
+                    touched.append(entry.filename)
                 if entry.filename == hardware[0]:
                     content, changed = patch_text(entry.filename, content, release_repo)
                     if changed:

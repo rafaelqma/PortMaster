@@ -24,7 +24,8 @@ if [ -f "$PORTMASTER_HOME/python-runtime/bin/python3" ]; then
     export SDL_GAMECONTROLLERCONFIG_FILE="$PORTMASTER_HOME/goodluck-gamecontrollerdb.txt"
     export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
     unset PYTHONHOME PYTHONPATH
-    mkdir -p "$HM_PORTS_DIR"
+    export TMPDIR=/home/player/tmp/portmaster
+    mkdir -p "$HM_PORTS_DIR" "$TMPDIR"
     echo "PortMaster goodluckOS: $(uname -m)"
     exec "$PORTMASTER_HOME/python-runtime/bin/python3" ./pugwash "$@"
 fi
