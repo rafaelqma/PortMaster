@@ -13,5 +13,21 @@ if [ ! -f "$PORTMASTER_HOME/PortMaster.sh" ]; then
     exit 1
 fi
 
-# Let the manager's own shebang select goodluckOS's /bin/bash (BusyBox ash).
+# The portable build runs the GUI directly. The upstream Bash bootstrap
+# assumes systemd, a writable tty and a collection of AArch64 helpers.
+if [ -f "$PORTMASTER_HOME/python-runtime/bin/python3" ]; then
+    cd "$PORTMASTER_HOME"
+    exec >goodluck-launch.log 2>&1
+    export PATH="$PORTMASTER_HOME/python-runtime/bin:$PATH"
+    export PYSDL2_DLL_PATH=/usr/lib
+    export PM_PORTABLE=1
+    export SDL_GAMECONTROLLERCONFIG_FILE="$PORTMASTER_HOME/goodluck-gamecontrollerdb.txt"
+    export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+    unset PYTHONHOME PYTHONPATH
+    mkdir -p "$HM_PORTS_DIR"
+    echo "PortMaster goodluckOS: $(uname -m)"
+    exec "$PORTMASTER_HOME/python-runtime/bin/python3" ./pugwash "$@"
+fi
+
+# Keep the original bootstrap for installations without a bundled runtime.
 exec "$PORTMASTER_HOME/PortMaster.sh" "$@"

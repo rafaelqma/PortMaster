@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/goodluckos-python-runtime.yaml"
       - "tools/patch_goodluckos.py"
+      - "goodluckOS/python3.config.fragment"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ jobs:
       - name: Check out PortMaster fork
         uses: actions/checkout@v4
         with:
-          sparse-checkout: .github/workflows/goodluckos-python-runtime.yaml
+          sparse-checkout: goodluckOS/python3.config.fragment
           sparse-checkout-cone-mode: false
 
       - name: Check out the goodluckOS Buildroot configuration
@@ -48,13 +49,17 @@ jobs:
           printf 'include $(sort $(wildcard $(BR2_EXTERNAL_GOODLUCKOS_PATH)/package/*/*.mk))\n' > "$rootfs/external.mk"
           printf 'source "%s/package/Config.in"\n' "$rootfs" > "$rootfs/Config.in"
           cp "$rootfs/configs/goodluck_defconfig" "$RUNNER_TEMP/goodluck_defconfig"
-          printf '\nBR2_PACKAGE_PYTHON3=y\nBR2_PACKAGE_PYTHON3_SSL=y\n' >> "$RUNNER_TEMP/goodluck_defconfig"
+          printf '\n' >> "$RUNNER_TEMP/goodluck_defconfig"
+          cat goodluckOS/python3.config.fragment >> "$RUNNER_TEMP/goodluck_defconfig"
           make -C "$rootfs/buildroot" \
             O="$rootfs/out" \
             BR2_EXTERNAL="$rootfs" \
             BR2_DL_DIR="$RUNNER_TEMP/buildroot-downloads" \
             BR2_DEFCONFIG="$RUNNER_TEMP/goodluck_defconfig" \
             goodluck_defconfig
+          for option in PYTHON3 PYTHON3_SSL PYTHON3_ZLIB PYTHON3_XZ; do
+            grep -Fx "BR2_PACKAGE_${option}=y" "$rootfs/out/.config"
+          done
 
       - name: Build Python 3 and its runtime libraries
         run: |
@@ -89,8 +94,10 @@ jobs:
           The wrapper uses the ARM hard-float loader and libraries built with the
           goodluckOS Buildroot configuration. It is a test runtime, not a complete OS.
           README
-          qemu-arm -L "$runtime" "$runtime/usr/bin/python3" -c \
-            'import ssl, zlib, ctypes; print("python=", __import__("sys").version.split()[0]); print("ssl=", ssl.OPENSSL_VERSION); print("arm32 Python runtime OK")'
+          qemu-arm -cpu cortex-a7 -E PYTHONHOME="$runtime/usr" \
+            "$runtime/lib/ld-linux-armhf.so.3" --library-path "$runtime/lib:$runtime/usr/lib" \
+            "$runtime/usr/bin/python3" -c \
+            'import ssl, zlib, lzma, ctypes, struct; assert struct.calcsize("P") == 4; print(ssl.OPENSSL_VERSION, "ARM32 Python runtime OK")'
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/goodluckos-a33-python-runtime.tar.gz" python-runtime
 
       - name: Upload the tested runtime artifact

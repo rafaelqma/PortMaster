@@ -1,0 +1,70 @@
+name: goodluckOS portable ARM32
+on:
+  push:
+    paths:
+      - ".github/workflows/goodluckos-portable.yaml"
+      - "tools/build_goodluckos.py"
+      - "tools/patch_goodluckos.py"
+      - "goodluckOS/overlay/**"
+      - "goodluckOS/smoke_gui.py"
+      - "PMGUI_RELEASE.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /PMGUI_RELEASE.txt
+            /goodluckOS/
+            /tools/
+          sparse-checkout-cone-mode: false
+
+      - name: Build verified HOME overlay
+        run: |
+          python3 tools/build_goodluckos.py --cache "$RUNNER_TEMP/downloads" \
+            --output "$RUNNER_TEMP/PortMaster-A33-HOME.zip" --release-repo "$GITHUB_REPOSITORY"
+          mkdir "$RUNNER_TEMP/player"
+          unzip -q "$RUNNER_TEMP/PortMaster-A33-HOME.zip" -d "$RUNNER_TEMP/player"
+          sh -n "$RUNNER_TEMP/player/ports/PortMaster/goodluck-launch.sh"
+
+      - name: Exercise the GUI on emulated ARMv7 with SDL dummy drivers
+        run: |
+          docker run --rm -i -v "$RUNNER_TEMP/player:/home/player" \
+            -v "$PWD/goodluckOS/smoke_gui.py:/smoke_gui.py:ro" \
+            debian:bookworm-slim sh -eu <<'TEST'
+          dpkg --add-architecture armhf
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-user libsdl2-2.0-0:armhf libsdl2-image-2.0-0:armhf \
+            libsdl2-mixer-2.0-0:armhf libsdl2-ttf-2.0-0:armhf
+          export HOME=/home/player HM_TOOLS_DIR=/home/player/ports
+          export HM_PORTS_DIR=/home/player/roms/ports HM_SCRIPTS_DIR=/home/player/roms/ports
+          export PM_PORTABLE=1 PYSDL2_DLL_PATH=/usr/lib/arm-linux-gnueabihf
+          export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          cd "$HM_TOOLS_DIR/PortMaster"
+          export SDL_GAMECONTROLLERCONFIG_FILE="$PWD/goodluck-gamecontrollerdb.txt"
+          for pass in first restart; do
+            echo "Testing: $pass"
+            if ! timeout 180 qemu-arm -cpu cortex-a7 ./python-runtime/bin/python3 -B -u /smoke_gui.py > /tmp/test.log 2>&1; then
+              cat /tmp/test.log
+              echo "::error::ARM smoke test ($pass): $(tail -n 6 /tmp/test.log | tr '\n' ' ')"
+              exit 1
+            fi
+            tail -n 4 /tmp/test.log
+          done
+          TEST
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PortMaster-A33-HOME
+          path: ${{ runner.temp }}/PortMaster-A33-HOME.zip
+          retention-days: 14
+          if-no-files-found: error
