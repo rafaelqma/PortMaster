@@ -1,35 +1,43 @@
-# PortMaster no goodluckOS (A33)
+# PortMaster no goodluckOS — GA36-MB A33 Gecko
 
-Camada experimental para GA36-MB A33 Gecko com goodluckOS. Não gera nem grava imagem de sistema. Ainda falta validar no console real.
+O pacote experimental `PortMaster-A33-HOME.zip` inclui o gerenciador e o Python 3.11 para ARMv7 hard-float. Ele usa as bibliotecas SDL2, SDL2_image, SDL2_ttf e SDL2_mixer do firmware. O alvo é o [goodluckOS usado no teste original](https://github.com/CodeZombie/goodluckOS/tree/c05132d3c43670576475a74f5a4245b8402623e4), com o menu Puppy que lê `.local/share/applications/*.puppy`.
 
-## O que a publicação prepara
+## Testar no console
 
-- O workflow baixa o manager fixado em `PMGUI_RELEASE.txt`.
-- `tools/patch_goodluckos.py` adapta o manager para `/home/player/ports`, mantém os ports instalados em `/home/player/roms/ports`, detecta o A33 pelo device tree e corrige o limite de memória para não classificar 512 MB como 1 GB. O perfil omite requisitos de OpenGL e energia até esses recursos serem confirmados no console.
-- O workflow cria `PortMaster-goodluckOS-overlay.zip`, com o atalho do menu e o launcher.
-- Por padrão, releases e URLs de `ports.json` apontam para o próprio fork. `RELEASE_ORG`, `RELEASE_REPO` e `PORTMASTER_RELEASE_TOKEN` podem indicar um repositório de releases separado.
-- `goodluckos-check.yaml` verifica a adaptação do manager e as URLs usando a versão fixada; essa checagem não publica release nem instala nada.
+1. Desligue o aparelho e faça uma cópia de segurança do cartão. Se possível, use uma cópia para o teste. Reserve pelo menos 200 MB livres na partição HOME para a extração das fontes e das bibliotecas.
+2. Na raiz de HOME, guarde fora do cartão qualquer pasta `ports/PortMaster` e arquivo `.local/share/applications/PortMaster.puppy` existentes. Mantenha `roms/ports` e as demais pastas como estão.
+3. Extraia **o conteúdo** de `PortMaster-A33-HOME.zip` na raiz de HOME, incluindo a pasta oculta `.local`. Se baixou um artefato do Actions, primeiro abra o ZIP externo para localizar o ZIP de mesmo nome. Confira os caminhos abaixo. Não use o gravador de imagens nem o App Installer.
+4. Ejete o cartão com segurança. No Puppy, abra **Applications → PortMaster**. Na primeira abertura, aguarde a extração das fontes. Verifique se o menu aparece, se o direcional e os botões respondem e se o app abre novamente depois de sair. Sem internet, o catálogo inicial pode ficar vazio.
 
-## Layout previsto para teste futuro
+Caminhos esperados na partição HOME, que o console monta em `/home/player`:
 
-Quando a versão passar pela verificação automatizada e puder ser testada no console:
+```text
+.local/share/applications/PortMaster.puppy
+ports/PortMaster/goodluck-launch.sh
+ports/PortMaster/python-runtime/bin/python3
+ports/PortMaster/pugwash
+```
 
-1. Extrair `PortMaster.zip` em `/home/player/ports`, criando `/home/player/ports/PortMaster`.
-2. Extrair `PortMaster-goodluckOS-overlay.zip` em `/home/player`.
-3. Abrir PortMaster pelo atalho do menu.
+Se o atalho não aparecer, confira a pasta oculta e a versão do Puppy. Se o app fechar, guarde **antes de abrir de novo** os arquivos `ports/PortMaster/goodluck-launch.log` e `ports/PortMaster/pugwash.txt`, se existirem. O primeiro é regravado a cada abertura. Informe também a versão do goodluckOS. Um erro de arquivo inexistente para um Python que está no cartão pode indicar ausência do carregador `/lib/ld-linux-armhf.so.3`.
 
-Esses passos são o layout esperado pelos arquivos atuais, ainda não uma instrução de instalação validada.
+Para desfazer, retire apenas a nova pasta `ports/PortMaster` e o novo atalho `.local/share/applications/PortMaster.puppy`. Restaure as cópias anteriores nos mesmos caminhos. Preserve `roms/ports`.
 
-## Dependências e limites
+## Escopo e limites
 
-O manager usa Python 3 e SSL. `python3.config.fragment` é apenas uma sugestão para uma futura compilação do goodluckOS; não foi aplicada nem compilada. O menu e o launcher também dependem dos caminhos `/home/player/ports` e `/home/player/roms/ports` estarem corretos nessa versão do sistema.
+O atalho chama `pugwash` diretamente com o Python local. A distribuição portátil omite os utilitários ARM64, dispensa os comandos de terminal e systemd do inicializador original e desativa a verificação automática de atualização do gerenciador. A instalação automática do script Bash não é executada. O catálogo do HarbourMaster mantém as fontes originais e pode incluir títulos incompatíveis.
 
-`armhf-candidates.txt` lista pacotes com executáveis ARM32 encontrados por inspeção estática. Isso não comprova ABI, bibliotecas, controles, vídeo ou desempenho. A memória de 512 MB e o mapeamento do gamepad ainda precisam de testes no aparelho.
+O perfil A33 usa 640 × 480 e a faixa de memória de 512 MB. O arquivo `armhf-candidates.txt` lista 52 pacotes identificados por análise estática. A compatibilidade de jogos, bibliotecas auxiliares, rede, vídeo, controles e desempenho requer testes no aparelho.
 
-Nada foi instalado nem gravado no cartão.
+## Reproduzir a compilação
 
-## Bloqueio confirmado no teste do console
+Na raiz do repositório, em um computador com Python 3.10 ou mais recente:
 
-A imagem goodluckOS que foi testada não inclui `python3`. O PortMaster depende do Python 3 e do módulo SSL; sem isso, a interface fecha antes de iniciar. O arquivo `python3.config.fragment` é uma sugestão de configuração do Buildroot, não instala Python na imagem já pronta. Para continuar, será necessário incluir essas opções e reconstruir o goodluckOS antes de testar o PortMaster novamente.
+```sh
+python3 tools/build_goodluckos.py --cache /tmp/pm-cache --output PortMaster-A33-HOME.zip --release-repo rafaelqma/PortMaster
+```
 
-O gerenciador também foi ajustado para ignorar chamadas de terminal e `systemctl` que esse firmware não oferece. A mensagem de `taskset` é opcional: o PortMaster consegue continuar sem esse utilitário.
+O script confere os SHA-256 do [PortMaster-GUI 8.6.1_0556](https://github.com/PortsMaster/PortMaster-GUI/releases/tag/8.6.1_0556) e do [CPython portátil da Astral](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) antes de adaptar o gerenciador. Ao atualizar a versão, revise os hashes e o formato dos arquivos. O cache mantém o ZIP original intacto.
+
+O workflow `goodluckos-portable.yaml` executa duas inicializações em QEMU Cortex-A7 com SDL virtual e identificação simulada do firmware. Testa a extração inicial, o perfil A33, a criação do gerenciador offline e um quadro do menu. Esse ambiente usa bibliotecas ARM do Debian, sem reproduzir o hardware do console.
+
+O workflow `goodluckos-check.yaml` verifica separadamente os caminhos, o perfil e as URLs do fork. Os dois ZIPs gerados por ele não incluem o Python. A alternativa `goodluckos-python-runtime.yaml` usa Buildroot e lê `python3.config.fragment` para incluir SSL, zlib e lzma. O pacote portátil independe dessa compilação.
